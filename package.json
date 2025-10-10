@@ -1,6 +1,6 @@
 {
   "name": "@nursoltan-s/fetchmate",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Flexible Fetch API companion — extendable, reliable, and built for modern web requests.",
   "type": "module",
   "main": "./dist/index.js",
