@@ -9,11 +9,21 @@ function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/**
- * Determines if the response status should trigger a retry.
- */
-function shouldRetry(response: Response, retryOnStatuses: number[]) {
-  return retryOnStatuses.includes(response.status);
+// Determines if the response status should trigger a retry.
+function isRetryableStatus(
+  response: Response,
+  retryOnStatuses?: number[]
+) {
+  if (retryOnStatuses && retryOnStatuses.length > 0) {
+    return retryOnStatuses.includes(response.status);
+  }
+
+  // Default retryable statuses: 408, 429, and all 5xx
+  return (
+    response.status === 408 ||
+    response.status === 429 ||
+    (response.status >= 500 && response.status < 600)
+  );
 }
 
 export async function fetchmate(
@@ -24,6 +34,7 @@ export async function fetchmate(
     maxRetries = 0,
     retryDelay = 300,
     backoff = false,
+    retryOnStatuses,
     ...fetchOptions
   } = options;
 
@@ -34,14 +45,8 @@ export async function fetchmate(
     try {
       const response = await fetch(url, fetchOptions);
 
-      if (!response.ok) {
-        if (
-          response.status === 408 ||
-          response.status === 429 ||
-          (response.status >= 500 && response.status < 600)
-        ) {
-          throw new Error(`Retryable error: ${response.status}`);
-        }
+      if (!response.ok && isRetryableStatus(response, retryOnStatuses)) {
+        throw new Error(`Retryable error: ${response.status}`);
       }
 
       return response;
@@ -51,7 +56,7 @@ export async function fetchmate(
 
       const delayMs = backoff ? retryDelay * Math.pow(2, attempt) : retryDelay;
 
-      await new Promise((r) => setTimeout(r, delayMs));
+      await delay(delayMs);
       attempt++;
     }
   }

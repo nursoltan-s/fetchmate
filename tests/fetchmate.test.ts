@@ -1,4 +1,4 @@
-import { fetchmate } from "../src/index";
+import { fetchmate } from "../src/index.ts";
 import { Response } from "node-fetch";
 
 global.Response = Response;
@@ -98,5 +98,88 @@ describe("fetchmate", () => {
 
     expect(response).toBe(forbiddenResponse);
     expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries when status is in custom retryOnStatuses", async () => {
+    const mockFetch = fetch as jest.Mock;
+    const clientErrorResponse = new Response("Not Found", { status: 404 });
+    const successResponse = new Response("Success", { status: 200 });
+
+    mockFetch
+      .mockResolvedValueOnce(clientErrorResponse)
+      .mockResolvedValueOnce(successResponse);
+
+    const response = await fetchmate("https://example.com", {
+      maxRetries: 1,
+      retryDelay: 1,
+      retryOnStatuses: [404],
+    });
+
+    expect(response).toBe(successResponse);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry when maxRetries=0 even for retryable status", async () => {
+    const mockFetch = fetch as jest.Mock;
+    const serverErrorResponse = new Response("Server error", { status: 503 });
+
+    mockFetch.mockResolvedValue(serverErrorResponse);
+
+    await expect(
+      fetchmate("https://example.com", { maxRetries: 0, retryDelay: 1 })
+    ).rejects.toThrow("Retryable error: 503");
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses exponential backoff delays when backoff=true", async () => {
+    jest.useFakeTimers({ now: Date.now() });
+    const mockFetch = fetch as jest.Mock;
+
+    mockFetch
+      .mockRejectedValueOnce(new Error("Network error 1"))
+      .mockRejectedValueOnce(new Error("Network error 2"))
+      .mockResolvedValueOnce(new Response("OK", { status: 200 }));
+
+    const promise = fetchmate("https://example.com", {
+      maxRetries: 2,
+      retryDelay: 100,
+      backoff: true,
+    });
+
+    // First failure schedules 100ms
+    await jest.advanceTimersByTimeAsync(100);
+
+    // Second failure schedules 200ms
+    await jest.advanceTimersByTimeAsync(200);
+
+    const response = await promise;
+    expect(response.status).toBe(200);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("uses constant retryDelay when backoff=false", async () => {
+    jest.useFakeTimers({ now: Date.now() });
+    const mockFetch = fetch as jest.Mock;
+
+    mockFetch
+      .mockRejectedValueOnce(new Error("Network error 1"))
+      .mockRejectedValueOnce(new Error("Network error 2"))
+      .mockResolvedValueOnce(new Response("OK", { status: 200 }));
+
+    const promise = fetchmate("https://example.com", {
+      maxRetries: 2,
+      retryDelay: 150,
+      backoff: false,
+    });
+
+    // First failure schedules 150ms
+    await jest.advanceTimersByTimeAsync(150);
+
+    // Second failure also schedules 150ms
+    await jest.advanceTimersByTimeAsync(150);
+
+    const response = await promise;
+    expect(response.status).toBe(200);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
   });
 });
