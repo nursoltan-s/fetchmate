@@ -42,14 +42,18 @@ describe("fetchmate", () => {
     expect(mockFetch).toHaveBeenCalledTimes(3);
   });
 
-  it("throws error after exceeding maxRetries on network error", async () => {
+  it.each([
+    [0, 1],
+    [2, 3],
+    [3, 4],
+  ])("maxRetries=%i allows %i total calls on repeated network errors", async (maxRetries, calls) => {
     const mockFetch = fetch as jest.Mock;
     mockFetch.mockRejectedValue(new Error("Network error"));
 
     await expect(
-      fetchmate("https://example.com", { maxRetries: 2, retryDelay: 1 })
+      fetchmate("https://example.com", { maxRetries, retryDelay: 1 })
     ).rejects.toThrow("Network error");
-    expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(mockFetch).toHaveBeenCalledTimes(calls);
   });
 
   it("retries on HTTP 5xx status by default", async () => {

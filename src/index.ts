@@ -1,4 +1,5 @@
 export interface FetchmateOptions extends RequestInit {
+  /** Retries after the first request. Defaults to 0 (one request in total). */
   maxRetries?: number;
   retryDelay?: number; // ms
   retryOnStatuses?: number[];

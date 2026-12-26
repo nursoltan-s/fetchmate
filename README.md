@@ -44,7 +44,7 @@ import { fetchmate } from '@nursoltan-s/fetchmate';
 async function getData() {
   try {
     const response = await fetchmate('https://api.example.com/data', {
-      maxRetries: 3,
+      maxRetries: 3, // 1 initial request + up to 3 retries (4 calls total)
       retryDelay: 1000, // 1 second delay between retries
       retryOnStatuses: [429, 503], // Retry on "Too Many Requests" and "Service Unavailable"
       method: 'GET',
@@ -74,7 +74,7 @@ fetchmate(url: string, options?: FetchmateOptions): Promise<Response>
 
 | Option            | Type          | Default     | Description                                                                               |
 | ----------------- | ------------- | ----------- | ----------------------------------------------------------------------------------------- |
-| `maxRetries`      | `number`      | `0`         | Maximum number of retry attempts.                                                         |
+| `maxRetries`      | `number`      | `0`         | Maximum retries after the initial request. The default of `0` makes one call.             |
 | `retryDelay`      | `number`      | `300` (ms)  | Base delay between retries.                                                               |
 | `backoff`         | `boolean`     | `false`     | If `true`, applies exponential backoff (`retryDelay * 2 ** attempt`).                     |
 | `retryOnStatuses` | `number[]`    | `[500–599]` | HTTP status codes that should trigger a retry.                                            |
